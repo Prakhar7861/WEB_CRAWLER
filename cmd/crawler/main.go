@@ -1,11 +1,13 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"net/url"
 	"os"
 	"time"
+	"web-crawler/internal/crawler"
 )
 
 type Config struct {
@@ -64,5 +66,6 @@ func main() {
 		flag.Usage()
 		os.Exit(2)
 	}
-	fmt.Printf("%+v\n", *cfg)
+	res := crawler.Fetch(context.Background(), cfg.URL)
+	fmt.Println(res.Status, len(res.Body), res.Err)
 }
