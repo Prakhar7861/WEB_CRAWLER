@@ -1,0 +1,12 @@
+# compiled binaries
+/crawler
+/logindemo
+/bin/
+
+# crawl output
+results.json
+
+# editor and OS junk
+.DS_Store
+.vscode/
+.idea/
