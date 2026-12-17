@@ -66,6 +66,7 @@ func main() {
 		flag.Usage()
 		os.Exit(2)
 	}
-	res := crawler.Fetch(context.Background(), cfg.URL)
-	fmt.Println(res.Status, len(res.Body), res.Err)
+
+	robots := crawler.NewRobots()
+	fmt.Println(robots.Allowed(context.Background(), cfg.URL))
 }
