@@ -2,6 +2,7 @@ package crawler
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/url"
@@ -11,6 +12,8 @@ import (
 )
 
 const userAgent = "web-crawler-learning-project"
+
+var errDisallowed = errors.New("disallowed by robots.txt")
 
 type Robots struct {
 	mu    sync.Mutex

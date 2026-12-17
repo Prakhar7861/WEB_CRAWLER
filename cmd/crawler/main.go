@@ -67,6 +67,10 @@ func main() {
 		os.Exit(2)
 	}
 
-	robots := crawler.NewRobots()
-	fmt.Println(robots.Allowed(context.Background(), cfg.URL))
+	c := crawler.New(cfg.Workers)
+	results := c.Run(context.Background(), cfg.URL, cfg.Depth)
+	for _, r := range results {
+		fmt.Println(r.Depth, r.Status, r.URL, r.Title)
+	}
+	fmt.Println("total:", len(results))
 }
