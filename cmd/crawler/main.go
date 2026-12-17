@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"os/signal"
 	"time"
 	"web-crawler/internal/crawler"
 )
@@ -67,10 +68,23 @@ func main() {
 		os.Exit(2)
 	}
 
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+
+	start := time.Now()
 	c := crawler.New(cfg.Workers, cfg.Delay, cfg.MaxPages)
-	results := c.Run(context.Background(), cfg.URL, cfg.Depth)
-	for _, r := range results {
-		fmt.Println(r.Depth, r.Status, r.URL, r.Title)
+	results := c.Run(ctx, cfg.URL, cfg.Depth)
+	elapsed := time.Since(start)
+
+	if ctx.Err() != nil {
+		fmt.Println("\ninterrupted, saving partial results")
 	}
-	fmt.Println("total:", len(results))
+
+	if err := crawler.WriteJSON(cfg.Out, results); err != nil {
+		fmt.Fprintln(os.Stderr, "error writing output:", err)
+		os.Exit(1)
+	}
+
+	crawler.PrintSummary(results, elapsed)
+	fmt.Println("results written to", cfg.Out)
 }

@@ -18,7 +18,7 @@ type FetchResult struct {
 }
 
 var httpClient = &http.Client{
-	Timeout: 10 * time.Second,
+	Timeout: 30 * time.Second,
 }
 
 func Fetch(ctx context.Context, rawURL string) FetchResult {

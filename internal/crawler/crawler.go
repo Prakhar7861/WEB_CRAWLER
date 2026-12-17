@@ -89,8 +89,10 @@ func (c *Crawler) Run(ctx context.Context, startURL string, maxDepth int) []Resu
 
 func (c *Crawler) worker(ctx context.Context, maxDepth int) {
 	for job := range c.jobs {
-		c.process(ctx, job, maxDepth)
-		c.done()
+		if ctx.Err() == nil {
+			c.process(ctx, job, maxDepth)
+		}
+		c.done() // always call done, even when skipping, so pending drains to zero
 	}
 }
 
@@ -102,11 +104,13 @@ func (c *Crawler) process(ctx context.Context, job Job, maxDepth int) {
 
 	u, _ := url.Parse(job.URL)
 	if err := c.limiter.Wait(ctx, u.Host); err != nil {
-		c.results <- Result{URL: job.URL, Depth: job.Depth, Err: err}
-		return
+		return // cancelled while waiting
 	}
 
 	fr := Fetch(ctx, job.URL)
+	if ctx.Err() != nil {
+		return // cancelled mid-fetch, so drop this half-finished page
+	}
 	res := Result{URL: job.URL, Status: fr.Status, Depth: job.Depth, Err: fr.Err}
 
 	if fr.Err == nil && fr.Body != nil {
