@@ -2,31 +2,46 @@ package crawler
 
 import (
 	"context"
+	"net/url"
 	"sync"
 	"sync/atomic"
+	"time"
 )
 
 type Crawler struct {
-	workers int
-	visited *Visited
-	robots  *Robots
-	pending int64
-	jobs    chan Job
-	results chan Result
+	workers  int
+	maxPages int64
+	queued   int64
+	host     string
+	limiter  *Limiter
+	visited  *Visited
+	robots   *Robots
+	pending  int64
+	jobs     chan Job
+	results  chan Result
 }
 
-func New(workers int) *Crawler {
+func New(workers int, delay time.Duration, maxPages int) *Crawler {
 	return &Crawler{
-		workers: workers,
-		visited: NewVisited(),
-		robots:  NewRobots(),
-		jobs:    make(chan Job, 10000),
-		results: make(chan Result, 100),
+		workers:  workers,
+		maxPages: int64(maxPages),
+		limiter:  NewLimiter(delay),
+		visited:  NewVisited(),
+		robots:   NewRobots(),
+		jobs:     make(chan Job, 10000),
+		results:  make(chan Result, 100),
 	}
 }
 
 func (c *Crawler) enqueue(j Job) {
+	u, err := url.Parse(j.URL)
+	if err != nil || u.Host != c.host {
+		return
+	}
 	if !c.visited.TryAdd(j.URL) {
+		return
+	}
+	if atomic.AddInt64(&c.queued, 1) > c.maxPages {
 		return
 	}
 	atomic.AddInt64(&c.pending, 1)
@@ -54,6 +69,10 @@ func (c *Crawler) Run(ctx context.Context, startURL string, maxDepth int) []Resu
 	if !ok {
 		start = startURL
 	}
+
+	su, _ := url.Parse(start)
+	c.host = su.Host
+
 	c.enqueue(Job{URL: start, Depth: 0})
 
 	go func() {
@@ -78,6 +97,12 @@ func (c *Crawler) worker(ctx context.Context, maxDepth int) {
 func (c *Crawler) process(ctx context.Context, job Job, maxDepth int) {
 	if !c.robots.Allowed(ctx, job.URL) {
 		c.results <- Result{URL: job.URL, Depth: job.Depth, Err: errDisallowed}
+		return
+	}
+
+	u, _ := url.Parse(job.URL)
+	if err := c.limiter.Wait(ctx, u.Host); err != nil {
+		c.results <- Result{URL: job.URL, Depth: job.Depth, Err: err}
 		return
 	}
 

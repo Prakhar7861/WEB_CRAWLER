@@ -67,7 +67,7 @@ func main() {
 		os.Exit(2)
 	}
 
-	c := crawler.New(cfg.Workers)
+	c := crawler.New(cfg.Workers, cfg.Delay, cfg.MaxPages)
 	results := c.Run(context.Background(), cfg.URL, cfg.Depth)
 	for _, r := range results {
 		fmt.Println(r.Depth, r.Status, r.URL, r.Title)
